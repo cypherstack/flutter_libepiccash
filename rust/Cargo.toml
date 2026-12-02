@@ -32,12 +32,12 @@ epic_keychain = { git = "https://github.com/EpicCash/epic.git", branch = "master
 epic_util = { git = "https://github.com/EpicCash/epic.git", branch = "master" }
 epic_core = { git = "https://github.com/EpicCash/epic.git", branch = "master" }
 
-epic_wallet_api = { git = "https://github.com/cypherstack/epic-wallet" }
-epic_wallet_impls = { git = "https://github.com/cypherstack/epic-wallet" }
-epic_wallet_libwallet = { git = "https://github.com/cypherstack/epic-wallet" }
-epic_wallet_config = { git = "https://github.com/cypherstack/epic-wallet" }
-epic_wallet_util = { git = "https://github.com/cypherstack/epic-wallet" }
-epic_wallet_controller = { git = "https://github.com/cypherstack/epic-wallet" }
+epic_wallet_api = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
+epic_wallet_impls = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
+epic_wallet_libwallet = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
+epic_wallet_config = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
+epic_wallet_util = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
+epic_wallet_controller = { git = "https://github.com/cypherstack/epic-wallet", rev = "7b9610f53c056158c1810c386942ca79ab9533f4" }
 
 url = "2.1.0"
 futures = "0.3.15"
@@ -75,6 +75,6 @@ liblmdb-sys = { git = "https://github.com/i1skn/lmdb-rs" }
 randomx = { git = "https://github.com/cypherstack/randomx-rust" }
 
 [patch."https://github.com/EpicCash/epic.git"]
-epic_core = { git = "https://github.com/cypherstack/epic.git", branch = "fix/randomx-v0.2.0-api" }
-epic_util = { git = "https://github.com/cypherstack/epic.git", branch = "fix/randomx-v0.2.0-api" }
-epic_keychain = { git = "https://github.com/cypherstack/epic.git", branch = "fix/randomx-v0.2.0-api" }
+epic_core = { git = "https://github.com/cypherstack/epic.git", rev = "d2c869cab43a7f51003637af8a93a8a58f46e925" }
+epic_util = { git = "https://github.com/cypherstack/epic.git", rev = "d2c869cab43a7f51003637af8a93a8a58f46e925" }
+epic_keychain = { git = "https://github.com/cypherstack/epic.git", rev = "d2c869cab43a7f51003637af8a93a8a58f46e925" }
