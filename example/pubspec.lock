@@ -68,11 +68,10 @@ packages:
   dnix:
     dependency: transitive
     description:
-      path: "."
-      ref: 2fd2ed73b9037fe11436f2cde832d7e28d672fa9
-      resolved-ref: 2fd2ed73b9037fe11436f2cde832d7e28d672fa9
-      url: "https://github.com/cypherstack/dnix.git"
-    source: git
+      name: dnix
+      sha256: "41e33f4ec7e9757514dfcadb090eded7683814a554ad8d7bffb1bb443249ece7"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   fake_async:
     dependency: transitive

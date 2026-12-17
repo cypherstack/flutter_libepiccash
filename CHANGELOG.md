@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Use dnix 0.1.0 from pub.dev and pin the native build and CI to the
+  matching release commit.
 - Update dnix to support native Windows source and development builds through
   WSL2, including the `wsl_distribution` user define and fixes for paths
   containing percent escapes. Source builds still verify the existing
@@ -20,8 +22,8 @@
   names and verifies its SHA-256; the `build` user define selects `source` or
   `dev`, which build with Nix on Linux or an Apple Silicon Mac. The
   `native_build`, `prebuilt_manifest_url`, and `prebuilt_manifest_sha256`
-  user defines are no longer read. Every change is built on four hosts, which
-  must produce the bytes the lock records.
+  user defines are no longer read. When native build inputs change, CI checks
+  the outputs from four hosts against `dnix.lock`.
 - Build the Windows library for the GNU ABI; it imports only system DLLs.
 - Link the C++ runtime statically on Android, so `libc++_shared.so` no longer
   ships beside the library.
