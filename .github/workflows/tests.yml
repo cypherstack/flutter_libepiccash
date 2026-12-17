@@ -3,7 +3,12 @@ name: Tests
 on:
   push:
     branches: [main]
+    paths-ignore: &docs
+      - README.md
+      - CHANGELOG.md
+      - doc/**
   pull_request:
+    paths-ignore: *docs
   workflow_dispatch:
 
 permissions:
@@ -14,135 +19,118 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Select test platforms
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.release.outputs.mode }}
+      runners: ${{ steps.release.outputs.runners }}
+      rust: ${{ steps.changes.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check for Rust changes on pull requests
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Compare the PR merge commit with its base. Run all checks on
+          # main, manual runs and when the base is unavailable.
+          if [[ -n "$BASE" ]] && git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null &&
+             git diff --quiet "$BASE" HEAD -- rust .gitattributes .github/workflows; then
+            echo rust=false >> "$GITHUB_OUTPUT"
+          else
+            echo rust=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check the release once before starting platform runners
+        id: release
+        shell: bash
+        run: |
+          repository=$(jq -er .repository dnix.json | sed 's/\.git$//; s#/$##')
+          tag="native-$(jq -er .release dnix.lock)"
+          status=$(curl --proto '=https' -sSIL --retry 3 --max-time 30 -o /dev/null -w '%{http_code}' "$repository/releases/tag/$tag")
+          case "$status" in
+            200)
+              echo mode=prebuilt >> "$GITHUB_OUTPUT"
+              echo 'runners=["ubuntu-24.04", "xcode-27", "windows-2025"]' >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              # Windows needs a published DLL. Apple source builds require the pinned Xcode.
+              echo mode=source >> "$GITHUB_OUTPUT"
+              echo 'runners=["ubuntu-24.04", "xcode-27"]' >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Could not check $tag (HTTP $status)"
+              exit 1
+              ;;
+          esac
+
   flutter:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, xcode-27]
+        os: ${{ fromJSON(needs.plan.outputs.runners) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The hook builds through the Nix flake; before the first native
-      # release that is the only path.
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - run: flutter pub get
-      - run: dart analyze hook tool test lib/epic_cash.dart lib/flutter_libepiccash.dart
-      # Prebuilt libraries exist once the lock's release is published from the
-      # default branch of the repository dnix.json names; until then only
-      # hosts with Nix can build them.
-      - name: Check whether the lock's release is published
-        id: release
-        shell: bash
-        run: |
-          repository=$(jq -r .repository dnix.json | sed 's/\.git$//; s#/$##')
-          tag="native-$(jq -r .release dnix.lock)"
-          echo "published=$([ "$(curl -s -o /dev/null -w '%{http_code}' "$repository/releases/tag/$tag")" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        if: needs.plan.outputs.mode == 'source'
       - name: Choose the build mode
         shell: bash
-        run: echo '${{ steps.release.outputs.published == 'true' && 'prebuilt' || 'source' }}' > .dnix-build
+        run: echo "${{ needs.plan.outputs.mode }}" > .dnix-build
+      - run: flutter pub get --no-example
+      - name: Resolve the example dependencies
+        if: runner.os == 'macOS'
+        working-directory: example
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze the package
+        if: matrix.os == 'ubuntu-24.04'
+        run: dart analyze hook tool test lib/epic_cash.dart lib/flutter_libepiccash.dart
       - name: Run flutter test
         shell: bash
         run: |
-          if ! flutter test 2>&1 | tee test.log; then
+          if ! flutter test --no-pub 2>&1 | tee test.log; then
             echo "::error::$(tail -c 1500 test.log | tr '\n' ' ')"
             exit 1
           fi
+
       - name: Verify the generated bindings
-        if: runner.os == 'Linux' && runner.arch == 'X64'
+        if: matrix.os == 'ubuntu-24.04'
         run: |
           sudo apt-get update && sudo apt-get install -y libclang-dev
           dart run ffigen --config ffigen.yaml
           git diff --exit-code -- lib/src/epic_cash_wallet_bindings.g.dart
-
-  # A Windows process can only use the prebuilt library, so this runs once
-  # the lock's release is published from the default branch, and is the
-  # one place the Windows DLL is loaded rather than compared by hash.
-  windows:
-    name: Windows, prebuilt library
-    runs-on: windows-2025
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-      - name: Check whether the lock's release is published
-        id: release
-        run: |
-          repository=$(jq -r .repository dnix.json | sed 's/\.git$//; s#/$##')
-          tag="native-$(jq -r .release dnix.lock)"
-          echo "published=$([ "$(curl -s -o /dev/null -w '%{http_code}' "$repository/releases/tag/$tag")" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - name: Skip until the release exists
-        if: steps.release.outputs.published != 'true'
-        run: echo "::notice::No release $(jq -r .release dnix.lock) yet; the Windows tests run once it is published from the default branch."
-      - name: Run flutter test with the prebuilt library
-        if: steps.release.outputs.published == 'true'
-        run: |
-          flutter pub get
-          echo prebuilt > .dnix-build
-          if ! flutter test 2>&1 | tee test.log; then
-            echo "::error::$(tail -c 1500 test.log | tr '\n' ' ')"
-            exit 1
-          fi
-
-  # The example app builds for macOS and the iOS simulator, as before the
-  # native library moved to dnix. Source mode needs the pinned Xcode.
-  apple-example-builds:
-    name: Example app on macOS and the iOS simulator
-    runs-on: xcode-27
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.47.2
-          channel: stable
-          cache: true
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - run: flutter pub get
-      - name: Check whether the lock's release is published
-        id: release
-        shell: bash
-        run: |
-          repository=$(jq -r .repository dnix.json | sed 's/\.git$//; s#/$##')
-          tag="native-$(jq -r .release dnix.lock)"
-          echo "published=$([ "$(curl -s -o /dev/null -w '%{http_code}' "$repository/releases/tag/$tag")" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - name: Choose the build mode
-        shell: bash
-        run: echo '${{ steps.release.outputs.published == 'true' && 'prebuilt' || 'source' }}' > .dnix-build
-      - run: flutter test
+      - name: Test and build the Apple example on the same Mac
+        if: runner.os == 'macOS'
         working-directory: example
-      - run: flutter build macos --debug
-        working-directory: example
-      - run: flutter build ios --simulator --debug --no-codesign
-        working-directory: example
+        run: |
+          flutter test --no-pub
+          flutter build macos --debug --no-pub
+          flutter build ios --simulator --debug --no-codesign --no-pub
 
   rust:
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@1.99.1
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d7828c2ed39c218db364800868e9ed9d0a58324c # 1.99.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust
       - name: Install Linux native prerequisites

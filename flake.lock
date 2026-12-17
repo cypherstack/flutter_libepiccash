@@ -7,16 +7,17 @@
         "zig-overlay": "zig-overlay"
       },
       "locked": {
-        "lastModified": 1793993169,
-        "narHash": "sha256-grByG+r58zmR3EdqYdNVJXiOO5u1nSfa3TTgd/VIp68=",
+        "lastModified": 1797463687,
+        "narHash": "sha256-GDQKfLcF7WyabVjtP3/QIK0i07OAM58LxYfr3neB8Jc=",
         "owner": "cypherstack",
         "repo": "dnix",
-        "rev": "2fd2ed73b9037fe11436f2cde832d7e28d672fa9",
+        "rev": "c716efca2ec9c89ee5fdaa5e2a4fc7fc708e9f27",
         "type": "github"
       },
       "original": {
         "owner": "cypherstack",
         "repo": "dnix",
+        "rev": "c716efca2ec9c89ee5fdaa5e2a4fc7fc708e9f27",
         "type": "github"
       }
     },

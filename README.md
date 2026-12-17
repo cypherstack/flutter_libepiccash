@@ -71,11 +71,16 @@ copy the lock CI prints once every host is green. CI
 the lock disagrees, and publishes the release when the lock reaches the
 default branch. Nothing is committed by CI, and old releases stay.
 
+To update [dnix](https://pub.dev/packages/dnix), change the version in
+`pubspec.yaml` and pin the corresponding release commit in `flake.nix`
+and `.github/workflows/native.yml`. Run `nix flake lock` and check
+`dnix.lock` with `dart tool/update_lock.dart`. The native workflow runs
+when build inputs change and can also be started manually.
+
 Anyone can rebuild one platform with Nix and compare:
 `dart tool/verify_release.dart linux` (or android, windows, macos, ios, or a
 target triple). Native Windows Dart invokes Nix inside WSL2 for non-Apple
-targets. The build comes from the shared
-[dnix](https://github.com/cypherstack/dnix) package, whose documentation
+targets. The [dnix documentation](https://github.com/cypherstack/dnix)
 explains how the bytes stay identical across hosts.
 
 ### Tests
